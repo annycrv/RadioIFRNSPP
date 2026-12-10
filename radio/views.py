@@ -1,6 +1,15 @@
 from django.shortcuts import render, get_object_or_404, redirect
 from django.contrib.auth.decorators import login_required, permission_required
-from .models import Apresentador,Programa, Programacao,Pedido,Episodio, Sugestao
+from .models import (
+    Apresentador,
+    Programa,
+    Programacao,
+    Pedido,
+    Episodio,
+    Sugestao,
+    EquipeConfig,
+    MembroEquipe,
+)
 from radio.forms import PedidoModelForm, SugestaoModelForm
 from django.core.paginator import Paginator
 from django.contrib.auth.decorators import login_required, permission_required
@@ -73,7 +82,7 @@ def pedido_ajax(request):
         form = PedidoModelForm(request.POST)
 
         if form.is_valid():
-            form.save()
+            form.save(usuario=request.user)
 
             messages.success(
                 request,
@@ -118,7 +127,7 @@ def pedidos(request):
     if request.method == "POST":
         form = PedidoModelForm(request.POST)
         if form.is_valid():
-            form.save()
+            form.save(usuario=request.user)
             messages.success(request, "Pedido de música registrado com sucesso!")
             return redirect("radio:pedidos")
         else:
@@ -177,25 +186,34 @@ def programacao(request,dia):
     return render(request, "radio/programacao.html", context)
 
 def programas_ajax(request):
-
-    filtro = request.GET.get("f", "")
+    filtro = request.GET.get("f", "").strip()
 
     programas_filtrados = Programa.objects.all()
 
     if filtro:
-        programas_filtrados = programas_filtrados.filter(
-            nome_programa__icontains=filtro
-        ) | programas_filtrados.filter(
-            apresentador_programa__nome__icontains=filtro
+        programas_filtrados = (
+            programas_filtrados.filter(
+                nome_programa__icontains=filtro
+            )
+            | programas_filtrados.filter(
+                apresentador_programa__nome__icontains=filtro
+            )
         )
 
-    programas_filtrados = programas_filtrados.order_by("nome_programa")
+    programas_filtrados = programas_filtrados.order_by(
+        "nome_programa"
+    )
+
+    paginator = Paginator(programas_filtrados, 6)
+    page_number = request.GET.get("page", 1)
+    page_obj = paginator.get_page(page_number)
 
     return render(
         request,
         "radio/partials/_pub_programas.html",
         {
-            "programas": programas_filtrados,
+            "programas": page_obj,
+            "page_obj": page_obj,
             "filtro": filtro,
         }
     )
@@ -239,7 +257,35 @@ def episodios(request, id_programa):
 
 
 def sobre(request):
-    return render(request, "radio/sobre.html")
+    config = EquipeConfig.objects.first()
+    texto_apresentacao = (
+        config.texto_apresentacao
+        if config
+        else EquipeConfig().texto_apresentacao
+    )
+    paragrafos_apresentacao = [
+        paragrafo.strip()
+        for paragrafo in texto_apresentacao.split("\n\n")
+        if paragrafo.strip()
+    ]
+    texto_equipe = (
+        config.texto_equipe
+        if config
+        else (
+            "Uma equipe formada por estudantes e professores apaixonados "
+            "por comunicação."
+        )
+    )
+
+    return render(
+        request,
+        "radio/sobre.html",
+        {
+            "paragrafos_apresentacao": paragrafos_apresentacao,
+            "texto_equipe": texto_equipe,
+            "membros_equipe": MembroEquipe.objects.all()[:4],
+        },
+    )
 
 @login_required
 def curtida_ajax(request):

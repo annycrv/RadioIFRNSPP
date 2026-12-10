@@ -1,0 +1,60 @@
+{% extends "dashboard/base.html" %}
+{% load crispy_forms_filters %}
+
+{% block title %}Administração{% endblock %}
+
+{% block content %}
+<div class="dashboard-cabecalho mb-4">
+    <p class="text-uppercase text-muted mb-1">Conteúdo público</p>
+    <h1 class="fw-bold mb-1">Administração</h1>
+    <p class="text-muted mb-0">
+        Configure o texto e os integrantes da seção Equipe.
+    </p>
+</div>
+
+<div class="admin-config-grid mb-4">
+    <section class="dashboard-painel admin-config-section">
+        <div class="dashboard-painel-cabecalho">
+            <div>
+                <h2>Apresentação da Rádio</h2>
+                <p>Parágrafos exibidos abaixo do título "Uma voz para a comunidade escolar".</p>
+            </div>
+        </div>
+
+        {% include "dashboard/partials/_form_apresentacao_config.html" with config_form=apresentacao_form %}
+    </section>
+
+    <section class="dashboard-painel admin-config-section">
+        <div class="dashboard-painel-cabecalho">
+            <div>
+                <h2>Texto da equipe</h2>
+                <p>Texto exibido abaixo do título da seção Equipe.</p>
+            </div>
+        </div>
+
+        {% include "dashboard/partials/_form_equipe_config.html" %}
+    </section>
+</div>
+
+<section class="dashboard-painel">
+    <div class="dashboard-painel-cabecalho">
+        <div>
+            <h2>Integrantes da equipe</h2>
+            <p id="contador-membros-equipe">
+                {{ total_membros }} de 4 integrantes cadastrados.
+            </p>
+        </div>
+        <a href="{% url url_novo %}"
+           id="btn-novo-membro"
+           class="btn-novo px-3 py-2"
+           data-titulo="{{ texto_botao_novo }}"
+           {% if total_membros >= 4 %}hidden{% endif %}>
+            <i class="bi bi-plus-lg me-2"></i>{{ texto_botao_novo }}
+        </a>
+    </div>
+
+    <div id="container-lista" data-url="{{ url_ajax }}">
+        {% include "dashboard/partials/_conteudo_lista.html" %}
+    </div>
+</section>
+{% endblock %}

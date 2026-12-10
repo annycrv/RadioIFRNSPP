@@ -1,94 +1,202 @@
 {% extends "dashboard/base.html" %}
 {% load static %}
-{% block content %}
-<div class="header-box mb-4">
-    <h1 class="fw-bold mb-1" style="font-size:2.2rem; color:#2E7D32; letter-spacing:-1px;">
-        Bem-vindo(a),
-        <span style="color:#2E7D32;">{{ user.first_name }}</span>
-    </h1>
 
-    <p class="text-muted mb-0" style="font-size:0.95rem;">
-        Aqui está um resumo do seu painel.
-    </p>
+{% block content %}
+<div class="dashboard-cabecalho mb-4">
+    <p class="text-uppercase text-muted mb-1">Painel administrativo</p>
+    <h1 class="fw-bold mb-1">
+        Bem-vindo(a), {{ user.get_full_name|default:user.username }}
+    </h1>
+    <p class="text-muted mb-0">Acompanhe os indicadores e atividades da Rádio IFRN.</p>
 </div>
 
-
-
-<div class="container mt-4">
-
-    {% if user.is_staff %}
-    <!-- ADMIN: 4 CARDS -->
-    <div class="row g-3 mb-4">
-
-        <!-- Total Usuários -->
-        <div class="col-md-3">
-            <a href="{% url 'usuarios:usuarios' %}" class="text-decoration-none text-dark">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="stat-title">Usuários</span>
-                    <i class="bi bi-people-fill text-primary"></i>
-                </div>
-                <div class="stat-value mt-2">{{ total_usuarios }}</div>
+{% if user.is_staff or user.is_superuser %}
+<div class="row g-3 mb-4 dashboard-indicadores">
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'usuarios:usuarios' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Usuários</span>
+                <div class="stat-value">{{ total_usuarios }}</div>
             </div>
-            </a>
-        </div>
-
-        <!-- Programas -->
-        <div class="col-md-3">
-            <a href="{% url 'dashboard:programas' %}" class="text-decoration-none text-dark">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="stat-title">Programas</span>
-                    <i class="bi bi-mic-fill text-success"></i>
-                </div>
-                <div class="stat-value mt-2">{{ total_programas }}</div>
-            </div>
-            </a>    
-        </div>
-
-        <!-- Programações -->
-        <div class="col-md-3">
-            <a href="{% url 'dashboard:programacao' %}" class="text-decoration-none text-dark">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="stat-title">Programações</span>
-                    <i class="bi bi-calendar-week text-warning"></i>
-                </div>
-                <div class="stat-value mt-2">{{ total_programacoes }}</div>
-            </div>
-            </a>    
-        </div>
-
-        <!-- Curtidas -->
-        <div class="col-md-3">
-            <a href={% url 'dashboard:curtidos' %} class="text-decoration-none text-dark">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="stat-title">Meus Curtidos</span>
-                    <i class="bi bi-heart-fill text-danger"></i>
-                </div>
-                <div class="stat-value mt-2">{{ total_curtidos }}</div>
-            </div>
-        </div>
-            </a>
-    </div>
-
-    {% else %}
-    <!-- USUÁRIO NORMAL: 1 CARD -->
-    <div class="row g-3 mb-4 justify-content-center">
-        <a href="{% url 'dashboard:curtidos' %}" class="text-decoration-none text-dark">
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="d-flex justify-content-between align-items-center">
-                    <span class="stat-title">Meus Curtidos</span>
-                    <i class="bi bi-heart-fill text-danger"></i>
-                </div>
-                <div class="stat-value mt-2">{{ total_curtidos }}</div>
-            </div>
-        </div>
+            <i class="bi bi-people-fill"></i>
         </a>
     </div>
-    {% endif %}
-
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:programas' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Programas</span>
+                <div class="stat-value">{{ total_programas }}</div>
+            </div>
+            <i class="bi bi-mic-fill"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:episodios' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Episódios</span>
+                <div class="stat-value">{{ total_episodios }}</div>
+            </div>
+            <i class="bi bi-music-note-list"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:pedidos' %}?status=pendente" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Pedidos pendentes</span>
+                <div class="stat-value">{{ total_pedidos_pendentes }}</div>
+            </div>
+            <i class="bi bi-hourglass-split"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:pedidos' %}?status=aprovado" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Pedidos aprovados</span>
+                <div class="stat-value">{{ total_pedidos_aprovados }}</div>
+            </div>
+            <i class="bi bi-check-circle-fill"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:programas' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Curtidas</span>
+                <div class="stat-value">{{ total_curtidas }}</div>
+            </div>
+            <i class="bi bi-heart-fill"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:pedidos' %}?status=executado" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Reproduções</span>
+                <div class="stat-value">{{ total_reproducoes }}</div>
+            </div>
+            <i class="bi bi-play-circle-fill"></i>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a href="{% url 'dashboard:programacao' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Programações</span>
+                <div class="stat-value">{{ total_programacoes }}</div>
+            </div>
+            <i class="bi bi-calendar-week"></i>
+        </a>
+    </div>
 </div>
+{% else %}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-md-4">
+        <a href="{% url 'dashboard:curtidos' %}" class="dashboard-indicador">
+            <div>
+                <span class="stat-title">Meus Curtidos</span>
+                <div class="stat-value">{{ total_curtidos }}</div>
+            </div>
+            <i class="bi bi-heart-fill"></i>
+        </a>
+    </div>
+</div>
+{% endif %}
+
+{% if user.is_staff or user.is_superuser %}
+<div class="dashboard-principal">
+    <section class="dashboard-painel dashboard-grafico">
+        <div class="dashboard-painel-cabecalho">
+            <div>
+                <h2>Programas mais curtidos</h2>
+                <p>Ranking baseado nas curtidas registradas pelos usuários.</p>
+            </div>
+            <i class="bi bi-bar-chart-fill"></i>
+        </div>
+
+        {% if programas_mais_curtidos %}
+        <div class="grafico-programas">
+            {% for programa in programas_mais_curtidos %}
+            <div class="grafico-item">
+                <div class="grafico-item-cabecalho">
+                    <span>{{ programa.nome_programa }}</span>
+                    <strong>{{ programa.total_curtidas }}</strong>
+                </div>
+                <div class="grafico-trilha">
+                    <div class="grafico-barra"
+                         style="width: {{ programa.percentual_curtidas }}%;">
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="dashboard-vazio">
+            <i class="bi bi-heart"></i>
+            <p>Nenhum programa recebeu curtidas ainda.</p>
+        </div>
+        {% endif %}
+    </section>
+
+    <aside class="dashboard-painel dashboard-atividades">
+        <div class="dashboard-painel-cabecalho">
+            <div>
+                <h2>Atividades recentes</h2>
+                <p>Últimas movimentações registradas.</p>
+            </div>
+            <i class="bi bi-clock-history"></i>
+        </div>
+
+        {% if atividades_recentes %}
+        <div class="atividades-lista">
+            {% for atividade in atividades_recentes %}
+            <div class="atividade-item">
+                <div class="atividade-icone">
+                    {% if atividade.tipo == 'usuario_cadastrado' %}
+                        <i class="bi bi-person-plus-fill"></i>
+                    {% elif atividade.tipo == 'conteudo_excluido' %}
+                        <i class="bi bi-trash-fill"></i>
+                    {% elif atividade.tipo == 'pedido_aprovado' or atividade.tipo == 'pedido_recusado' or atividade.tipo == 'pedido_executado' %}
+                        <i class="bi bi-file-music-fill"></i>
+                    {% elif atividade.tipo == 'episodio_cadastrado' or atividade.tipo == 'episodio_atualizado' %}
+                        <i class="bi bi-music-note-list"></i>
+                    {% else %}
+                        <i class="bi bi-broadcast"></i>
+                    {% endif %}
+                </div>
+                <div class="atividade-conteudo">
+                    <p>
+                        {% if atividade.tipo == 'programa_cadastrado' %}
+                            Programa cadastrado
+                        {% elif atividade.tipo == 'programa_atualizado' %}
+                            Programa atualizado
+                        {% elif atividade.tipo == 'episodio_cadastrado' %}
+                            Episódio cadastrado
+                        {% elif atividade.tipo == 'episodio_atualizado' %}
+                            Episódio atualizado
+                        {% elif atividade.tipo == 'pedido_aprovado' %}
+                            Pedido musical aprovado
+                        {% elif atividade.tipo == 'pedido_recusado' %}
+                            Pedido musical recusado
+                        {% elif atividade.tipo == 'pedido_executado' %}
+                            Pedido musical executado
+                        {% elif atividade.tipo == 'usuario_cadastrado' %}
+                            Novo usuário cadastrado
+                        {% else %}
+                            Exclusão de {{ atividade.conteudo_tipo }}
+                        {% endif %}
+                    </p>
+                    <strong>{{ atividade.conteudo }}</strong>
+                    <time datetime="{{ atividade.criado_em|date:'c' }}">
+                        {{ atividade.criado_em|date:"d/m/Y H:i" }}
+                    </time>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="dashboard-vazio">
+            <i class="bi bi-clock-history"></i>
+            <p>Nenhuma atividade registrada ainda.</p>
+        </div>
+        {% endif %}
+    </aside>
+</div>
+{% endif %}
 {% endblock %}

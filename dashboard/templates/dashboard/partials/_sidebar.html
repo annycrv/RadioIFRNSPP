@@ -29,7 +29,14 @@
       </a>
     </li>
 
-    {% if user.is_staff %}
+    <li class="nav-item mb-1">
+      <a class="nav-link {% if request.resolver_match.url_name == 'meus_pedidos' %}ativo{% endif %}"
+         href="{% url 'dashboard:meus_pedidos' %}">
+         <i class="bi bi-file-music me-2" style="color: #ffffff;"></i> Meus Pedidos
+      </a>
+    </li>
+
+    {% if user.is_staff or user.is_superuser %}
     <hr class="my-3">
       <h6 class="text-uppercase mb-3 titu_nav">ÁREA ADMINISTRATIVA</h6>
 
@@ -75,6 +82,13 @@
       <a class="nav-link {% if request.resolver_match.url_name == 'sugestoes' %}ativo{% endif %}"
          href="{% url 'dashboard:sugestoes' %}">
          <i class="bi bi-lightbulb me-2" style="color: #ffffff;"></i> Sugestões
+      </a>
+    </li>
+
+    <li class="nav-item mb-1">
+      <a class="nav-link {% if request.resolver_match.url_name == 'administracao' %}ativo{% endif %}"
+         href="{% url 'dashboard:administracao' %}">
+         <i class="bi bi-gear me-2" style="color: #ffffff;"></i> Administração
       </a>
     </li>
 

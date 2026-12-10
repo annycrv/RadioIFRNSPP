@@ -1,0 +1,23 @@
+<dl class="row mb-0">
+    <dt class="col-sm-4">Usuário</dt>
+    <dd class="col-sm-8">{{ usuario.username }}</dd>
+
+    <dt class="col-sm-4">Nome</dt>
+    <dd class="col-sm-8">{{ usuario.get_full_name|default:"-" }}</dd>
+
+    <dt class="col-sm-4">E-mail</dt>
+    <dd class="col-sm-8">{{ usuario.email }}</dd>
+
+    <dt class="col-sm-4">Perfil</dt>
+    <dd class="col-sm-8">
+        {% if usuario.is_superuser or usuario.is_staff %}
+            <span class="badge status-badge status-executado">
+                Administrador
+            </span>
+        {% else %}
+            <span class="badge status-badge status-pendente">
+                Usuário comum
+            </span>
+        {% endif %}
+    </dd>
+</dl>

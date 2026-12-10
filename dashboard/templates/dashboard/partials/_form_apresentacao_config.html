@@ -1,0 +1,14 @@
+{% load crispy_forms_filters %}
+
+<form method="POST"
+      action="{% url 'dashboard:administracao' %}"
+      class="admin-config-form form-config-apresentacao">
+    {% csrf_token %}
+    <input type="hidden" name="secao" value="apresentacao">
+    {{ config_form|crispy }}
+    <div class="admin-config-actions text-end mt-3">
+        <button type="submit" class="btn btn-primary">
+            Salvar apresentação
+        </button>
+    </div>
+</form>

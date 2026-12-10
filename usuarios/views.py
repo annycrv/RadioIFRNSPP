@@ -1,18 +1,41 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, permission_required
 from .models import Usuario
-from .forms import UsuarioForm, UsuarioCreationForm
+from .forms import (
+    UsuarioForm,
+    UsuarioCreationForm,
+    UsuarioInternoCreationForm,
+)
 from django.core.paginator import Paginator
 from django.contrib import messages
 from .forms import UsuarioChangeForm
 from django.http import HttpResponse
 from django.urls import reverse
+from dashboard.atividades import registrar_atividade
+from django.db.models import Q
+
+
+def _filtrar_usuarios(request, lista):
+    termo = request.GET.get("f", "").strip()
+
+    if termo:
+        lista = lista.filter(
+            Q(username__icontains=termo)
+            | Q(first_name__icontains=termo)
+            | Q(email__icontains=termo)
+        )
+
+    return lista
 
 def cadastro(request):
     if request.method == "POST":
         form = UsuarioCreationForm(request.POST,request.FILES)
         if form.is_valid():
-            form.save()
+            usuario = form.save()
+            registrar_atividade(
+                "usuario_cadastrado",
+                usuario.get_full_name() or usuario.username,
+            )
             username = form.cleaned_data.get("username")
             messages.success(request, f"Usuário {username} criado com sucesso! Faça login para acessar o sistema.")
             return redirect('login')
@@ -33,7 +56,7 @@ def ajax_listar_usuarios(request):
         "first_name"
     )
 
-    lista = Usuario.objects.all().order_by(
+    lista = _filtrar_usuarios(request, Usuario.objects.all()).order_by(
         ordenar_por,
         "id",
         "email"
@@ -66,7 +89,7 @@ def usuarios(request):
         "first_name"
     )
 
-    lista = Usuario.objects.all().order_by(
+    lista = _filtrar_usuarios(request, Usuario.objects.all()).order_by(
         ordenar_por,
         "id",
         "email"
@@ -116,7 +139,7 @@ def usuarios_novo(request):
 
     if request.method == "POST":
 
-        form = UsuarioCreationForm(
+        form = UsuarioInternoCreationForm(
             request.POST,
             request.FILES
         )
@@ -124,6 +147,10 @@ def usuarios_novo(request):
         if form.is_valid():
 
             usuario = form.save()
+            registrar_atividade(
+                "usuario_cadastrado",
+                usuario.get_full_name() or usuario.username,
+            )
 
             messages.success(
                 request,
@@ -141,12 +168,24 @@ def usuarios_novo(request):
 
     else:
 
-        context["form"] = UsuarioCreationForm()
+        context["form"] = UsuarioInternoCreationForm()
 
     return render(
         request,
         partial_form,
         context
+    )
+
+
+@login_required
+@permission_required("usuarios.view_usuario", raise_exception=True)
+def usuario_detalhar(request, id_usuario):
+    usuario = get_object_or_404(Usuario, id=id_usuario)
+
+    return render(
+        request,
+        "dashboard/partials/_detalhar_usuario.html",
+        {"usuario": usuario},
     )
 
 
@@ -238,7 +277,13 @@ def usuarios_remover(request, id_usuario):
 
     if request.method == "POST":
 
+        nome_usuario = usuario.get_full_name() or usuario.username
         usuario.delete()
+        registrar_atividade(
+            "conteudo_excluido",
+            nome_usuario,
+            "usuário",
+        )
 
         messages.success(
             request,

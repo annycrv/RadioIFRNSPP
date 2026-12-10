@@ -87,6 +87,15 @@
                 <div class="acoes">
 
                     <a
+                        href="{% url 'usuarios:usuario_detalhar' usuario.id %}"
+                        class="detalhar"
+                        title="Detalhar">
+
+                        <i class="bi bi-eye"></i>
+
+                    </a>
+
+                    <a
                         href="{% url 'usuarios:usuarios_editar' usuario.id %}"
                         class="btn-editar"
                         title="Editar">

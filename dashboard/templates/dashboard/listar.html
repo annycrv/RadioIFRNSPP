@@ -38,7 +38,7 @@
 
 <div
     id="container-lista"
-    data-url="{{ url_ajax }}"
+    data-url="{{ url_ajax }}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}"
 >
 
     {% include "dashboard/partials/_conteudo_lista.html" %}

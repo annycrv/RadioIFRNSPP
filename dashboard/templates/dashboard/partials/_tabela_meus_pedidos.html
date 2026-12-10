@@ -1,0 +1,98 @@
+<div class="filtros-crud filtros-pedidos mb-4">
+    <form id="form-pesquisa-meus-pedidos"
+          class="d-flex align-items-center gap-3 flex-grow-1">
+        <div class="search-wrapper flex-grow-1">
+            <i class="bi bi-search"></i>
+            <input
+                id="campo-pesquisa-meu-pedido"
+                class="form-control"
+                type="search"
+                name="f"
+                value="{{ request.GET.f }}"
+                placeholder="Pesquisar por música, artista ou nome..."
+                autocomplete="off">
+        </div>
+
+        <div class="filtros-status" aria-label="Filtrar meus pedidos">
+            <button type="button"
+                    class="filtro-status{% if not request.GET.status %} ativo{% endif %}"
+                    data-status="">
+                Todos
+            </button>
+            <button type="button"
+                    class="filtro-status{% if request.GET.status == 'pendente' %} ativo{% endif %}"
+                    data-status="pendente">
+                Pendentes
+            </button>
+            <button type="button"
+                    class="filtro-status{% if request.GET.status == 'aprovado' %} ativo{% endif %}"
+                    data-status="aprovado">
+                Aprovados
+            </button>
+            <button type="button"
+                    class="filtro-status{% if request.GET.status == 'recusado' %} ativo{% endif %}"
+                    data-status="recusado">
+                Recusados
+            </button>
+            <button type="button"
+                    class="filtro-status{% if request.GET.status == 'executado' %} ativo{% endif %}"
+                    data-status="executado">
+                Executados
+            </button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-3 meus-pedidos-lista">
+    {% for pedido in pedidos %}
+    <div class="col-12">
+        <article class="card border-0 rounded-4 shadow-sm p-4">
+            <div class="d-flex flex-column flex-md-row justify-content-between gap-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">{{ pedido.musica }}</h2>
+                    <p class="text-muted mb-2">{{ pedido.artista }}</p>
+                    <div class="d-flex flex-wrap gap-3 text-muted small">
+                        <span>
+                            <i class="bi bi-clock me-1"></i>
+                            {{ pedido.horario_desejado }}
+                        </span>
+                        <span>
+                            <i class="bi bi-calendar3 me-1"></i>
+                            {{ pedido.data_pedido|date:"d/m/Y H:i" }}
+                        </span>
+                    </div>
+                </div>
+                <div class="align-self-start">
+                    <span class="badge status-badge status-{{ pedido.status }}">
+                        {{ pedido.get_status_display }}
+                    </span>
+                </div>
+            </div>
+            <div class="text-end mt-3">
+                <a href="{% url 'dashboard:meus_pedidos_remover' pedido.id %}"
+                   class="remover"
+                   title="Excluir pedido">
+                    <i class="bi bi-trash"></i>
+                </a>
+            </div>
+        </article>
+    </div>
+    {% empty %}
+    <div class="col-12">
+        <div class="card border-0 rounded-4 shadow-sm text-center p-5">
+            <i class="bi bi-file-music fs-1 text-muted mb-3"></i>
+            <h2 class="h5">Você ainda não realizou pedidos</h2>
+            <p class="text-muted">
+                Faça seu primeiro pedido e acompanhe o andamento por aqui.
+            </p>
+            <div>
+                <a href="{% url 'dashboard:meus_pedidos_novo' %}"
+                   class="btn btn-novo px-4 py-2 btn-novo"
+                   data-titulo="Novo pedido">
+                    <i class="bi bi-plus-lg me-2"></i>Novo pedido
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>

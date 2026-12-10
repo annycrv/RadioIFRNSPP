@@ -21,6 +21,24 @@ class UsuarioCreationForm(UserCreationForm):
         )  
         self.fields['password2'].help_text = "Digite novamente a mesma senha informada anteriormente."
 
+
+class UsuarioInternoCreationForm(UsuarioCreationForm):
+    class Meta(UsuarioCreationForm.Meta):
+        fields = [
+            'username',
+            'first_name',
+            'email',
+            'is_superuser',
+        ]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["is_superuser"].label = (
+            "Superusuário (administrador)"
+        )
+        self.fields["is_superuser"].required = False
+        self.fields["is_superuser"].initial = False
+
 class UsuarioForm(forms.ModelForm):
     class Meta:
         model = Usuario

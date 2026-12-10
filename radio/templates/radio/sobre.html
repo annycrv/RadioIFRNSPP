@@ -21,20 +21,11 @@
                 comunidade escolar
             </h2>
 
-            <p class="sobre-historia-paragrafo">
-                A Rádio IFRN SPP nasceu do desejo de criar um espaço onde estudantes, professores 
-                e a comunidade pudessem se conectar através da comunicação e da cultura.
-            </p>
-
-            <p class="sobre-historia-paragrafo">
-                Desde sua fundação, a rádio tem sido um laboratório vivo de aprendizado, onde alunos 
-                desenvolvem habilidades em comunicação, produção de conteúdo e trabalho em equipe.
-            </p>
-
-            <p class="sobre-historia-paragrafo">
-                Hoje, somos referência em rádio escolar, levando informação, entretenimento e cultura 
-                para toda a comunidade do campus.
-            </p>
+            {% for paragrafo in paragrafos_apresentacao %}
+                <p class="sobre-historia-paragrafo">
+                    {{ paragrafo }}
+                </p>
+            {% endfor %}
         </div>
 
     </div>
@@ -74,29 +65,23 @@
         <h3 class="sobre-equipe-subtitulo">QUEM SOMOS</h3>
         <h2 class="sobre-equipe-titulo">Nossa Equipe</h2>
         <p class="sobre-equipe-descricao">
-            Uma equipe formada por estudantes e professores apaixonados por comunicação.
+            {{ texto_equipe }}
         </p>
 
         <div class="sobre-equipe-cards">
-
-            <div class="sobre-equipe-card">
-                <div class="sobre-equipe-avatar">FO</div>
-                <h4 class="sobre-equipe-nome">Fátima Oliveira</h4>
-                <p class="sobre-equipe-cargo">Coordenadora</p>
-            </div>
-
-            <div class="sobre-equipe-card">
-                <div class="sobre-equipe-avatar">CN</div>
-                <h4 class="sobre-equipe-nome">Clara Nicolly</h4>
-                <p class="sobre-equipe-cargo">Bolsista</p>
-            </div>
-
-            <div class="sobre-equipe-card">
-                <div class="sobre-equipe-avatar">BO</div>
-                <h4 class="sobre-equipe-nome">Bruno Octávio</h4>
-                <p class="sobre-equipe-cargo">Integrante</p>
-            </div>
-
+            {% for membro in membros_equipe %}
+                <div class="sobre-equipe-card">
+                    <div class="sobre-equipe-avatar">
+                        {{ membro.iniciais }}
+                    </div>
+                    <h4 class="sobre-equipe-nome">{{ membro.nome }}</h4>
+                    <p class="sobre-equipe-cargo">{{ membro.cargo }}</p>
+                </div>
+            {% empty %}
+                <p class="sobre-equipe-descricao text-center">
+                    Os integrantes da equipe serão apresentados em breve.
+                </p>
+            {% endfor %}
         </div>
     </div>
 </section>

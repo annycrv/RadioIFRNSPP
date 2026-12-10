@@ -1,6 +1,15 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required, permission_required
-from radio.models import Apresentador, Programa, Programacao,Episodio, Sugestao, Pedido
+from radio.models import (
+    Apresentador,
+    Programa,
+    Programacao,
+    Episodio,
+    Sugestao,
+    Pedido,
+    EquipeConfig,
+    MembroEquipe,
+)
 from radio.forms import ApresentadorModelForm
 from radio.forms import ProgramaModelForm
 from radio.forms import ProgramacaoModelForm
@@ -8,27 +17,115 @@ from radio.forms import EpisodioModelForm
 from usuarios.forms import UsuarioChangeForm
 from usuarios.models import Usuario
 from django.core.paginator import Paginator
+from django.db.models import Count, Q
 from django.contrib import messages
 from django.contrib.messages import get_messages
 from django.http import JsonResponse 
 import time
 from django.urls import reverse
+from django.utils.http import url_has_allowed_host_and_scheme
+from urllib.parse import urlsplit
 from django.http import HttpResponse
 from radio.forms import ProgramacaoFormSet
-from radio.forms import ProgramacaoEditFormSet
+from radio.forms import (
+    PedidoDashboardForm,
+    ProgramacaoEditFormSet,
+    EquipeConfigForm,
+    ApresentacaoConfigForm,
+    MembroEquipeForm,
+)
+from dashboard.models import Atividade
+from dashboard.atividades import registrar_atividade
+
+
+def _filtrar_lista(request, lista, campos):
+    termo = request.GET.get("f", "").strip()
+
+    if not termo:
+        return lista
+
+    consulta = Q()
+    for campo in campos:
+        consulta |= Q(**{f"{campo}__icontains": termo})
+
+    return lista.filter(consulta)
+
+
+def _listar_paginada(request, lista):
+    paginator = Paginator(lista, 6)
+    return paginator.get_page(request.GET.get("page"))
+
+
+def _url_contexto_programas(request):
+    url = reverse("dashboard:programas")
+    query = request.GET.urlencode()
+    return f"{url}?{query}" if query else url
+
+
+def _url_retorno_programas(request):
+    url_retorno = request.GET.get("next")
+    rota_programas = reverse("dashboard:programas")
+
+    if (
+        not url_retorno
+        or not url_has_allowed_host_and_scheme(
+            url_retorno,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+        or urlsplit(url_retorno).path != rota_programas
+    ):
+        return rota_programas
+
+    return url_retorno
 
 
 @login_required
 def index(request):
+    programas_mais_curtidos = list(
+        Programa.objects.annotate(
+            total_curtidas=Count("curtidas")
+        )
+        .filter(total_curtidas__gt=0)
+        .order_by("-total_curtidas", "nome_programa")[:5]
+    )
+
+    if programas_mais_curtidos:
+        maximo_curtidas = programas_mais_curtidos[0].total_curtidas
+        for programa in programas_mais_curtidos:
+            programa.percentual_curtidas = round(
+                programa.total_curtidas * 100 / maximo_curtidas
+            )
+
+    total_curtidos = 0
+    if not request.user.is_staff:
+        total_curtidos = Programa.objects.filter(
+            curtidas=request.user
+        ).count()
+
     context = {
         "sugestao": Sugestao.objects.all,
         "programacao": Programacao.objects.all,
         "programas": Programa.objects.all,
         "total_programas": Programa.objects.count(),
+        "total_episodios": Episodio.objects.count(),
         "total_programacoes": Programacao.objects.count(),
         "total_usuarios": Usuario.objects.count(),
-        "total_curtidos": Programa.objects.filter(curtidas=request.user).count()
-
+        "total_pedidos_pendentes": Pedido.objects.filter(
+            status="pendente"
+        ).count(),
+        "total_pedidos_aprovados": Pedido.objects.filter(
+            status="aprovado"
+        ).count(),
+        "total_curtidas": Programa.objects.aggregate(
+            total=Count("curtidas")
+        )["total"],
+        "total_curtidos": total_curtidos,
+        "total_reproducoes": Pedido.objects.filter(
+            status="executado"
+        ).count(),
+        "programas_mais_curtidos": programas_mais_curtidos,
+        "atividades_recentes": Atividade.objects.all()[:5],
     }
     return render(request, "dashboard/index.html", context)
 
@@ -36,17 +133,210 @@ def index(request):
 def ajax_mensagens(request):
     messages = get_messages(request)
     return render(request, 'dashboard/partials/_messages.html', {'messages': messages})
+
+
+@login_required
+@permission_required("radio.change_equipeconfig", raise_exception=True)
+def administracao(request):
+    config = EquipeConfig.objects.first()
+    if config is None:
+        config = EquipeConfig()
+
+    if request.method == "POST":
+        secao = request.POST.get("secao")
+        form_class = (
+            ApresentacaoConfigForm
+            if secao == "apresentacao"
+            else EquipeConfigForm
+        )
+        form = form_class(request.POST, instance=config)
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                (
+                    "Apresentação da Rádio atualizada com sucesso!"
+                    if secao == "apresentacao"
+                    else "Texto da equipe atualizado com sucesso!"
+                ),
+            )
+            return HttpResponse("ok")
+
+        messages.error(
+            request,
+            (
+                "Falha ao atualizar a apresentação da Rádio!"
+                if secao == "apresentacao"
+                else "Falha ao atualizar o texto da equipe!"
+            ),
+        )
+        parcial = (
+            "dashboard/partials/_form_apresentacao_config.html"
+            if secao == "apresentacao"
+            else "dashboard/partials/_form_equipe_config.html"
+        )
+        return render(
+            request,
+            parcial,
+            {
+                "config_form": form,
+                "secao": secao,
+            },
+        )
+    else:
+        form = EquipeConfigForm(instance=config)
+        apresentacao_form = ApresentacaoConfigForm(instance=config)
+
+    membros = MembroEquipe.objects.all()
+    paginator = Paginator(membros, 6)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "dashboard/administracao.html",
+        {
+            "config_form": form,
+            "apresentacao_form": apresentacao_form,
+            "membros": page_obj,
+            "total_membros": membros.count(),
+            "url_ajax": reverse("dashboard:ajax_membros_equipe"),
+            "url_novo": "dashboard:membro_equipe_novo",
+            "texto_botao_novo": "Adicionar integrante",
+            "partial_tabela":
+                "dashboard/partials/_tabela_membros_equipe.html",
+            "page_obj": page_obj,
+        },
+    )
+
+
+@login_required
+@permission_required("radio.view_membroequipe", raise_exception=True)
+def ajax_membros_equipe(request):
+    membros = MembroEquipe.objects.all()
+    paginator = Paginator(membros, 6)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    return render(
+        request,
+        "dashboard/partials/_conteudo_lista.html",
+        {
+            "membros": page_obj,
+            "total_membros": membros.count(),
+            "partial_tabela":
+                "dashboard/partials/_tabela_membros_equipe.html",
+            "page_obj": page_obj,
+        },
+    )
+
+
+@login_required
+@permission_required("radio.add_membroequipe", raise_exception=True)
+def membro_equipe_novo(request):
+    context = {
+        "titulo_pagina": "Adicionar integrante",
+        "url_salvar": reverse("dashboard:membro_equipe_novo"),
+    }
+
+    if request.method == "POST":
+        form = MembroEquipeForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                "Integrante cadastrado com sucesso!",
+            )
+            return HttpResponse("ok")
+
+        messages.error(
+            request,
+            "Falha ao cadastrar integrante!",
+        )
+        context["form"] = form
+    else:
+        context["form"] = MembroEquipeForm()
+
+    return render(
+        request,
+        "dashboard/partials/_form_generico.html",
+        context,
+    )
+
+
+@login_required
+@permission_required("radio.change_membroequipe", raise_exception=True)
+def membro_equipe_editar(request, id_membro):
+    membro = get_object_or_404(MembroEquipe, id=id_membro)
+    context = {
+        "titulo_pagina": "Editar integrante",
+        "url_salvar": reverse(
+            "dashboard:membro_equipe_editar",
+            args=[membro.id],
+        ),
+    }
+
+    if request.method == "POST":
+        form = MembroEquipeForm(request.POST, instance=membro)
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                "Integrante atualizado com sucesso!",
+            )
+            return HttpResponse("ok")
+
+        messages.error(
+            request,
+            "Falha ao atualizar integrante!",
+        )
+        context["form"] = form
+    else:
+        context["form"] = MembroEquipeForm(instance=membro)
+
+    return render(
+        request,
+        "dashboard/partials/_form_generico.html",
+        context,
+    )
+
+
+@login_required
+@permission_required("radio.delete_membroequipe", raise_exception=True)
+def membro_equipe_remover(request, id_membro):
+    membro = get_object_or_404(MembroEquipe, id=id_membro)
+    context = {
+        "tipo": "integrante",
+        "objeto": membro.nome,
+        "url_remover": reverse(
+            "dashboard:membro_equipe_remover",
+            args=[membro.id],
+        ),
+    }
+
+    if request.method == "POST":
+        membro.delete()
+        messages.success(
+            request,
+            "Integrante removido com sucesso!",
+        )
+        return HttpResponse("ok")
+
+    return render(
+        request,
+        "dashboard/remover.html",
+        context,
+    )
 #apresentadores
 
 @login_required
 @permission_required("radio.view_apresentador", raise_exception=True)
 def ajax_listar_apresentadores(request):
 
-    lista = Apresentador.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Apresentador.objects.all().order_by("id"),
+        ["nome"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "apresentadores": page_obj,
@@ -59,11 +349,12 @@ def ajax_listar_apresentadores(request):
 @login_required
 @permission_required("radio.view_apresentador", raise_exception=True)
 def apresentadores(request):
-    lista = Apresentador.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Apresentador.objects.all().order_by("id"),
+        ["nome"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "apresentadores": page_obj,
@@ -190,16 +481,19 @@ def apresentador_detalhar(request, id_apresentador):
 @permission_required("radio.view_programa", raise_exception=True)
 def ajax_listar_programas(request):
 
-    lista = Programa.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Programa.objects.all().order_by("id"),
+        ["nome_programa", "apresentador_programa__nome"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "partial_tabela": "dashboard/partials/_tabela_programas.html",
         "programas": page_obj,
         "page_obj": page_obj,
+        "url_contexto_programas":
+            _url_contexto_programas(request),
     }
 
     return render(request, "dashboard/partials/_conteudo_lista.html", context)
@@ -239,6 +533,8 @@ def programas(request):
         "texto_botao_novo": "Adicionar Programa",
         "page_obj": page_obj,
         "filtro": filtro,
+        "url_contexto_programas":
+            _url_contexto_programas(request),
     }
 
     return render(request, "dashboard/listar.html", context)
@@ -255,7 +551,11 @@ def programa_novo(request):
     if request.method == "POST":
         form = ProgramaModelForm(request.POST,request.FILES)
         if form.is_valid():
-            form.save()
+            programa = form.save()
+            registrar_atividade(
+                "programa_cadastrado",
+                programa.nome_programa,
+            )
             messages.success(request, "Programa registrado com sucesso!")
             return HttpResponse("ok")
         else:
@@ -283,7 +583,11 @@ def programa_editar(request, id_programa):
     if request.method == "POST":
         form = ProgramaModelForm(request.POST,request.FILES, instance=context["programa"])
         if form.is_valid():
-            form.save()
+            programa = form.save()
+            registrar_atividade(
+                "programa_atualizado",
+                programa.nome_programa,
+            )
             messages.success(request, "Programa alterado com sucesso!")
             return HttpResponse("ok")
         else:
@@ -306,7 +610,13 @@ def programa_remover(request, id_programa):
         "objeto": programa.nome_programa, 
     }
     if request.method == "POST":
+        nome_programa = programa.nome_programa
         programa.delete()
+        registrar_atividade(
+            "conteudo_excluido",
+            nome_programa,
+            "programa",
+        )
         messages.success(request, "Programa removido com sucesso!")
         return HttpResponse("ok")
     return render(request, partial_remover, context)
@@ -818,11 +1128,12 @@ def programacao_remover(request, id_item):
 @permission_required("radio.view_episodio", raise_exception=True)
 def ajax_listar_episodios(request):
 
-    lista = Episodio.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Episodio.objects.select_related("programa").all().order_by("id"),
+        ["titulo", "programa__nome_programa"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "episodios": page_obj,
@@ -914,6 +1225,10 @@ def episodio_novo(request, id_programa):
             episodio = form.save(commit=False)
             episodio.programa = programa
             episodio.save()
+            registrar_atividade(
+                "episodio_cadastrado",
+                episodio.titulo,
+            )
 
             messages.success(
                 request,
@@ -970,7 +1285,11 @@ def episodio_editar(request, id_item):
 
         if form.is_valid():
 
-            form.save()
+            episodio = form.save()
+            registrar_atividade(
+                "episodio_atualizado",
+                episodio.titulo,
+            )
 
             messages.success(
                 request,
@@ -1021,7 +1340,13 @@ def episodio_remover(request, id_item):
 
     if request.method == "POST":
 
+        titulo_episodio = episodio.titulo
         episodio.delete()
+        registrar_atividade(
+            "conteudo_excluido",
+            titulo_episodio,
+            "episódio",
+        )
 
         messages.success(
             request,
@@ -1068,6 +1393,7 @@ def detalhar_episodio(request, id_programa):
             args=[programa.id]
         ),
         "page_obj": page_obj,
+        "url_voltar": _url_retorno_programas(request),
     }
 
     return render(
@@ -1097,6 +1423,7 @@ def ajax_listar_episodios_programa(request, id_programa):
     context = {
         "episodios": page_obj,
         "page_obj": page_obj,
+        "url_voltar": _url_retorno_programas(request),
         "partial_tabela":
             "dashboard/partials/_detalhar_episodio.html",
     }
@@ -1134,6 +1461,136 @@ def ajax_listar_curtidos(request):
         context
     )
 
+
+def _pedidos_usuario_paginados(request):
+    lista = Pedido.objects.filter(
+        usuario=request.user
+    ).order_by("-data_pedido")
+    termo = request.GET.get("f", "").strip()
+    status = request.GET.get("status")
+
+    if termo:
+        lista = lista.filter(
+            Q(nome__icontains=termo)
+            | Q(musica__icontains=termo)
+            | Q(artista__icontains=termo)
+        )
+
+    if status in dict(Pedido.STATUS):
+        lista = lista.filter(status=status)
+
+    paginator = Paginator(lista, 6)
+    pagina_atual = request.GET.get("page")
+    return paginator.get_page(pagina_atual)
+
+
+@login_required
+def ajax_meus_pedidos(request):
+    page_obj = _pedidos_usuario_paginados(request)
+
+    return render(
+        request,
+        "dashboard/partials/_conteudo_lista.html",
+        {
+            "pedidos": page_obj,
+            "partial_tabela":
+                "dashboard/partials/_tabela_meus_pedidos.html",
+            "page_obj": page_obj,
+        },
+    )
+
+
+@login_required
+def meus_pedidos(request):
+    page_obj = _pedidos_usuario_paginados(request)
+
+    return render(
+        request,
+        "dashboard/listar.html",
+        {
+            "pedidos": page_obj,
+            "titulo_pagina": "Meus Pedidos",
+            "subtitulo_pagina":
+                "Acompanhe suas solicitações de músicas",
+            "url_ajax": reverse("dashboard:ajax_meus_pedidos"),
+            "url_novo": "dashboard:meus_pedidos_novo",
+            "texto_botao_novo": "Novo pedido",
+            "partial_tabela":
+                "dashboard/partials/_tabela_meus_pedidos.html",
+            "page_obj": page_obj,
+        },
+    )
+
+
+@login_required
+def meus_pedidos_novo(request):
+    context = {
+        "titulo_pagina": "Novo pedido",
+        "url_salvar": reverse("dashboard:meus_pedidos_novo"),
+    }
+
+    if request.method == "POST":
+        form = PedidoDashboardForm(
+            request.POST,
+            usuario=request.user,
+        )
+
+        if form.is_valid():
+            form.save()
+            messages.success(
+                request,
+                "Pedido de música registrado com sucesso!",
+            )
+            return HttpResponse("ok")
+
+        messages.error(
+            request,
+            "Falha ao registrar pedido de música!",
+        )
+        context["form"] = form
+    else:
+        context["form"] = PedidoDashboardForm(
+            usuario=request.user,
+        )
+
+    return render(
+        request,
+        "dashboard/partials/_form_generico.html",
+        context,
+    )
+
+
+@login_required
+def meus_pedidos_remover(request, id_pedido):
+    pedido = get_object_or_404(
+        Pedido,
+        id=id_pedido,
+        usuario=request.user,
+    )
+    context = {
+        "tipo": "pedido",
+        "objeto": pedido.musica,
+        "url_remover": reverse(
+            "dashboard:meus_pedidos_remover",
+            args=[pedido.id],
+        ),
+    }
+
+    if request.method == "POST":
+        pedido.delete()
+        messages.success(
+            request,
+            "Pedido removido com sucesso!",
+        )
+        return HttpResponse("ok")
+
+    return render(
+        request,
+        "dashboard/remover.html",
+        context,
+    )
+
+
 @login_required
 def meus_curtidos(request):
 
@@ -1170,11 +1627,12 @@ def meus_curtidos(request):
 @permission_required("radio.view_sugestao",raise_exception=True)
 def ajax_listar_sugestoes(request):
 
-    lista = Sugestao.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Sugestao.objects.all().order_by("id"),
+        ["nome", "comentario"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "sugestao": page_obj,
@@ -1194,11 +1652,12 @@ def ajax_listar_sugestoes(request):
 @permission_required("radio.view_sugestao",raise_exception=True)
 def view_sugestoes(request):
 
-    lista = Sugestao.objects.all().order_by("id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Sugestao.objects.all().order_by("id"),
+        ["nome", "comentario"],
+    )
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "sugestao": page_obj,
@@ -1263,10 +1722,17 @@ def sugestoes_remover(request, id_item):
 def ajax_listar_pedidos(request):
 
     lista = Pedido.objects.all().order_by("-id")
+    lista = _filtrar_lista(
+        request,
+        lista,
+        ["nome", "musica", "artista"],
+    )
+    status = request.GET.get("status")
 
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    if status in dict(Pedido.STATUS):
+        lista = lista.filter(status=status)
+
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "pedidos": page_obj,
@@ -1286,11 +1752,15 @@ def ajax_listar_pedidos(request):
 @permission_required("radio.view_pedido",raise_exception=True)
 def view_pedidos(request):
 
-    lista = Pedido.objects.all().order_by("-id")
-
-    paginator = Paginator(lista, 6)
-    pagina_atual = request.GET.get("page")
-    page_obj = paginator.get_page(pagina_atual)
+    lista = _filtrar_lista(
+        request,
+        Pedido.objects.all().order_by("-id"),
+        ["nome", "musica", "artista"],
+    )
+    status = request.GET.get("status")
+    if status in dict(Pedido.STATUS):
+        lista = lista.filter(status=status)
+    page_obj = _listar_paginada(request, lista)
 
     context = {
         "pedidos": page_obj,
@@ -1310,6 +1780,64 @@ def view_pedidos(request):
         "dashboard/listar.html",
         context
     )
+
+
+@login_required
+@permission_required("radio.view_pedido", raise_exception=True)
+def pedido_detalhar(request, id_item):
+    pedido = get_object_or_404(Pedido, id=id_item)
+
+    return render(
+        request,
+        "dashboard/partials/_detalhar_pedido.html",
+        {"pedido": pedido},
+    )
+
+
+@login_required
+@permission_required("radio.change_pedido", raise_exception=True)
+def pedidos_atualizar_status(request, id_item, novo_status):
+    if request.method != "POST":
+        return JsonResponse(
+            {"ok": False, "erro": "Método não permitido."},
+            status=405,
+        )
+
+    pedido = get_object_or_404(Pedido, id=id_item)
+    transicoes = {
+        "pendente": {"aprovado", "recusado"},
+        "aprovado": {"executado"},
+    }
+
+    if novo_status not in transicoes.get(pedido.status, set()):
+        return JsonResponse(
+            {"ok": False, "erro": "Mudança de status inválida."},
+            status=400,
+        )
+
+    pedido.status = novo_status
+    pedido.save(update_fields=["status"])
+
+    atividades = {
+        "aprovado": "pedido_aprovado",
+        "recusado": "pedido_recusado",
+        "executado": "pedido_executado",
+    }
+    registrar_atividade(atividades[pedido.status], pedido.musica)
+
+    classes = {
+        "pendente": "status-pendente",
+        "aprovado": "status-aprovado",
+        "recusado": "status-recusado",
+        "executado": "status-executado",
+    }
+
+    return JsonResponse({
+        "ok": True,
+        "status": pedido.status,
+        "status_label": pedido.get_status_display(),
+        "status_class": classes[pedido.status],
+    })
 
 
 @login_required
@@ -1334,7 +1862,13 @@ def pedidos_remover(request, id_item):
 
     if request.method == "POST":
 
+        musica = pedido.musica
         pedido.delete()
+        registrar_atividade(
+            "conteudo_excluido",
+            musica,
+            "pedido",
+        )
 
         messages.success(
             request,

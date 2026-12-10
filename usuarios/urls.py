@@ -10,6 +10,7 @@ urlpatterns = [
     path('usuarios/<int:id_usuario>/', views.usuarios, name='usuario'),
     path("ajax/usuarios/",views.ajax_listar_usuarios,name="ajax_listar_usuarios",),
     path('<int:id_usuario>/editar/', views.usuarios_editar, name='usuarios_editar'),
+    path('<int:id_usuario>/detalhar/', views.usuario_detalhar, name='usuario_detalhar'),
     path('usuarios/<int:id_usuario>/remover/', views.usuarios_remover, name='usuario_remover'),
     path('perfil/', views.perfil, name='perfil'),
     path('editando_perfil/', views.editar_perfil, name='editando_perfil') 

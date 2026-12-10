@@ -5,7 +5,7 @@
     <!-- Botão Anterior -->
     {% if page_obj.has_previous %}
       <li>
-        <a href="?page={{ page_obj.previous_page_number }}" class="arrow-btn">‹</a>
+        <a href="?page={{ page_obj.previous_page_number }}{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}" class="arrow-btn">‹</a>
       </li>
     {% else %}
       <li><span class="arrow-btn disabled">‹</span></li>
@@ -16,14 +16,14 @@
         {% if num == page_obj.number %}
             <li><span class="page-number active">{{ num }}</span></li>
         {% else %}
-            <li><a href="?page={{ num }}" class="page-number">{{ num }}</a></li>
+            <li><a href="?page={{ num }}{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}" class="page-number">{{ num }}</a></li>
         {% endif %}
     {% endfor %}
 
     <!-- Botão Próximo -->
     {% if page_obj.has_next %}
       <li>
-        <a href="?page={{ page_obj.next_page_number }}" class="arrow-btn">›</a>
+        <a href="?page={{ page_obj.next_page_number }}{% if request.GET.next %}&next={{ request.GET.next|urlencode }}{% endif %}" class="arrow-btn">›</a>
       </li>
     {% else %}
       <li><span class="arrow-btn disabled">›</span></li>

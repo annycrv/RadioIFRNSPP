@@ -1,0 +1,42 @@
+<div data-total-membros="{{ total_membros }}" hidden></div>
+<div class="table-responsive">
+    <table class="table tabela-crud align-middle mb-0">
+        <thead>
+            <tr>
+                <th>Nome</th>
+                <th>Cargo</th>
+                <th>Ordem</th>
+                <th class="text-end">Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for membro in membros %}
+            <tr>
+                <td>{{ membro.nome }}</td>
+                <td>{{ membro.cargo }}</td>
+                <td>{{ membro.ordem }}</td>
+                <td>
+                    <div class="acoes justify-content-end">
+                        <a href="{% url 'dashboard:membro_equipe_editar' membro.id %}"
+                           class="btn-editar"
+                           title="Editar">
+                            <i class="bi bi-pencil"></i>
+                        </a>
+                        <a href="{% url 'dashboard:membro_equipe_remover' membro.id %}"
+                           class="remover"
+                           title="Excluir">
+                            <i class="bi bi-trash"></i>
+                        </a>
+                    </div>
+                </td>
+            </tr>
+        {% empty %}
+            <tr>
+                <td colspan="4" class="text-center text-muted py-4">
+                    Nenhum integrante cadastrado.
+                </td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>

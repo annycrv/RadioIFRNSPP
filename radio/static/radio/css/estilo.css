@@ -738,7 +738,9 @@ a{
 
 /* paginação */
 .paginacao{
-  margin-top: auto;
+    margin-top: 24px;
+    margin-bottom: 24px;
+
 }
 
 .custom-pagination {
@@ -751,7 +753,8 @@ a{
 }
 
 .custom-pagination li {
-    display: flex;
+    margin: 0;
+    padding: 0;
     align-items: center;
 }
 
@@ -839,6 +842,7 @@ a{
     font-size: 18px;
     line-height: 1.6;
     margin-bottom: 16px;
+    text-align: justify;
 }
 
 /* seção 2 */
@@ -945,7 +949,7 @@ a{
     font-size: 18px;
     color: #2f4858;
     margin-bottom: 48px;
-    max-width: 700px;
+    max-width: 980px;
     margin-left: auto;
     margin-right: auto;
 }

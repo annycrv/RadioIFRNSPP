@@ -1,0 +1,25 @@
+<div class="detalhes-pedido">
+    <dl class="row mb-0">
+        <dt class="col-sm-4">Nome</dt>
+        <dd class="col-sm-8">{{ pedido.nome }}</dd>
+
+        <dt class="col-sm-4">Música</dt>
+        <dd class="col-sm-8">{{ pedido.musica }}</dd>
+
+        <dt class="col-sm-4">Artista/banda</dt>
+        <dd class="col-sm-8">{{ pedido.artista }}</dd>
+
+        <dt class="col-sm-4">Horário desejado</dt>
+        <dd class="col-sm-8">{{ pedido.horario_desejado }}</dd>
+
+        <dt class="col-sm-4">Observação</dt>
+        <dd class="col-sm-8">{{ pedido.mensagem|default:"-" }}</dd>
+
+        <dt class="col-sm-4">Status</dt>
+        <dd class="col-sm-8">
+            <span class="badge status-badge status-{{ pedido.status }}">
+                {{ pedido.get_status_display }}
+            </span>
+        </dd>
+    </dl>
+</div>

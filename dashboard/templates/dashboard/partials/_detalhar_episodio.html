@@ -1,5 +1,13 @@
 {% load static %}
 
+{% if url_voltar %}
+<div class="d-flex justify-content-end mb-3">
+    <a href="{{ url_voltar }}" class="btn-voltar">
+        <i class="bi bi-arrow-left me-2"></i>Voltar para programas
+    </a>
+</div>
+{% endif %}
+
 <div class="table-responsive">
 
     <table class="table tabela-programas align-middle mb-0">

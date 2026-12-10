@@ -1,11 +1,20 @@
 from django import forms
-from .models import Pedido, Apresentador,Programa, Programacao,Episodio,Sugestao
+from .models import (
+    Pedido,
+    Apresentador,
+    Programa,
+    Programacao,
+    Episodio,
+    Sugestao,
+    EquipeConfig,
+    MembroEquipe,
+)
 from django.forms import BaseFormSet, formset_factory
 
 class PedidoModelForm(forms.ModelForm):
     class Meta:
         model = Pedido
-        fields = '__all__'
+        fields = ['nome', 'musica', 'artista', 'horario_desejado', 'mensagem']
         widgets = {
             'nome': forms.TextInput(attrs={
                 'class': 'form-control campo-estilizado2',
@@ -28,6 +37,92 @@ class PedidoModelForm(forms.ModelForm):
                 'rows': 4,
             }),
         }
+
+    def save(self, usuario=None, commit=True):
+        pedido = super().save(commit=False)
+        pedido.usuario = usuario
+
+        if commit:
+            pedido.save()
+
+        return pedido
+
+
+class PedidoDashboardForm(PedidoModelForm):
+    class Meta(PedidoModelForm.Meta):
+        fields = ['musica', 'artista', 'horario_desejado', 'mensagem']
+
+    def __init__(self, *args, usuario, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.usuario = usuario
+
+    def save(self, commit=True):
+        pedido = super().save(
+            usuario=self.usuario,
+            commit=False,
+        )
+        pedido.nome = (
+            self.usuario.get_full_name()
+            or self.usuario.username
+        )
+
+        if commit:
+            pedido.save()
+
+        return pedido
+
+
+class EquipeConfigForm(forms.ModelForm):
+    class Meta:
+        model = EquipeConfig
+        fields = ["texto_equipe"]
+        widgets = {
+            "texto_equipe": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 3,
+                }
+            ),
+        }
+
+
+class ApresentacaoConfigForm(forms.ModelForm):
+    class Meta:
+        model = EquipeConfig
+        fields = ["texto_apresentacao"]
+        widgets = {
+            "texto_apresentacao": forms.Textarea(
+                attrs={
+                    "class": "form-control",
+                    "rows": 8,
+                }
+            ),
+        }
+
+
+class MembroEquipeForm(forms.ModelForm):
+    class Meta:
+        model = MembroEquipe
+        fields = ["nome", "cargo"]
+        widgets = {
+            "nome": forms.TextInput(
+                attrs={"class": "form-control"}
+            ),
+            "cargo": forms.TextInput(
+                attrs={"class": "form-control"}
+            ),
+        }
+
+    def save(self, commit=True):
+        membro = super().save(commit=False)
+
+        if membro._state.adding:
+            membro.ordem = MembroEquipe.objects.count() + 1
+
+        if commit:
+            membro.save()
+
+        return membro
 
 class SugestaoModelForm(forms.ModelForm):
     class Meta:
