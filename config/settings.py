@@ -148,3 +148,13 @@ LOGOUT_REDIRECT_URL = "radio:index"
 
 EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+if os.getenv("USE_HTTPS") == "True":
+    # Indica ao Django que a requisição chegou ao nginx via HTTPS
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Redireciona requisições HTTP para HTTPS
+    SECURE_SSL_REDIRECT = True
+    # Cookies de sessão e CSRF enviados apenas por HTTPS
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    # HSTS: o navegador passa a usar apenas HTTPS por 1 hora
+    SECURE_HSTS_SECONDS = 3600
